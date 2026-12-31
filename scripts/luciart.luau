@@ -1,7 +1,7 @@
 -- Luciart by ekiy : paint tags on the walls, they stay on the map.
 -- Facing a wall, on foot: T paints, hold T erases, H changes the tag.
 -- Pad: RB + right paints (hold: erases), RB + left changes the tag.
-local VERSION = "1.0.0"
+local VERSION = "1.0.1"
 local KEY_PAINT, KEY_NEXT = "T", "H"
 local PAD_WITH, PAD_PAINT, PAD_NEXT = "RB", "DPAD_RIGHT", "DPAD_LEFT"
 local REACH = 2.2      -- how close to the wall, in metres
@@ -332,18 +332,33 @@ local function can_get(p, x, y, z)
 	end
 	return nil
 end
-local function can_show(p, on)
+local function can_show(p)
 	if not valid(can.ent) then return end
-	if on and can.held ~= p then
+	if can.held ~= p then
 		local bone = ask("number", "ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME", "h,u32->i32", p, vise.joaat("SKEL_R_Hand"))
 		if bone and bone >= 0 then
 			call("ENTITY::ATTACH_ENTITY_TO_ENTITY", "h,h,i32,v3,v3,b,b,b,b,i32->", can.ent, p, bone, 0.09, 0.02, -0.03, math.rad(-90), 0.0, 0.0, false, false, false, false, 2)
 			call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", can.ent, true)
 			can.held = p
 		end
-	elseif not on and can.held then
-		call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", can.ent, false)
-		can.held = nil
+	end
+end
+-- out of the hand and out of the world: hiding it was not enough, it could stay in the hand
+local function can_delete(o)
+	if not valid(o) then return end
+	call("ENTITY::SET_ENTITY_VISIBLE", "h,b->", o, false)
+	call("ENTITY::DETACH_ENTITY", "h,b,b->", o, false, false)
+	call("OBJECT::DELETE_OBJECT", "buf->", buffer.fromstring(o))
+end
+local function can_drop()
+	can_delete(can.ent)
+	can.ent, can.held = nil, nil
+end
+-- a can still held while nobody paints (left by a stopped script or an older version)
+local function can_sweep(p, x, y, z)
+	for _, mission in { true, false } do
+		local o = ask("string", "OBJECT::GET_CLOSEST_OBJECT_OF_TYPE", "v3,f32,u64,u64,b->h", x, y, z, 2.0, CAN, 0, mission)
+		if valid(o) and ask("boolean", "ENTITY::IS_ENTITY_ATTACHED_TO_ENTITY", "h,h->b", o, p) then can_delete(o) end
 	end
 end
 
@@ -387,7 +402,7 @@ local function finish(p, whole)
 	end
 	if job.sound then pcall(vise.audio.stop, job.sound) end
 	job = nil
-	can_show(p, false)
+	can_drop()
 	save()
 end
 local function paint(p, x, y, z, h, dt)
@@ -395,7 +410,7 @@ local function paint(p, x, y, z, h, dt)
 	local d = drawing(index_of(job.t.name))
 	if math.sqrt((x - job.x) ^ 2 + (y - job.y) ^ 2) > 0.9 then finish(p, false) return end
 	can_get(p, x, y, z)
-	can_show(p, true)
+	can_show(p)
 	local go = math.max(0, job.at - 0.9) -- the can is shaken first
 	local want = math.min(job.count, math.floor(job.count * go / (d.time or PAINT_TIME)))
 	local c = d.list[math.clamp(want, 1, job.count)]
@@ -429,6 +444,7 @@ local function fresh(name, now) local was = held[name] held[name] = now return n
 local function key(name) local ok, d = pcall(vise.input.is_down, name) return ok and d == true end
 local function pad(name) local ok, d = pcall(vise.input.pad_is_down, name) return ok and d == true end
 local since, used, seen_wall, next_look = nil, false, nil, 0
+local next_sweep = 0
 local still = nil
 local test = nil -- set by the test script through the storage
 
@@ -449,6 +465,7 @@ vise.on_tick(function(dt)
 		shown = nil
 		return
 	end
+	if clock > next_sweep then next_sweep = clock + 2 can_sweep(p, x, y, z) end
 	if ask("boolean", "PED::IS_PED_IN_ANY_VEHICLE", "h,b->b", p, true) then shown = nil since = nil return end
 	if clock > next_look then next_look = clock + 0.15 seen_wall = wall_ahead(p, x, y, z, h) end
 	-- the help shows for a few seconds when one stops at a wall
@@ -484,9 +501,7 @@ end)
 
 vise.on_unload(function()
 	for t in table.clone(laid) do take_away(t) end
-	if valid(can.ent) then
-		local b = buffer.create(16)
-		pcall(function() call("ENTITY::SET_ENTITY_COORDS_NO_OFFSET", "h,v3,b,b,b,f32->", can.ent, 0.0, 0.0, -100.0, false, false, false, 0.0) end)
-	end
+	if job and job.sound then pcall(vise.audio.stop, job.sound) end
+	can_drop()
 end)
 log(VERSION .. " ready, " .. #tags .. " tags")

@@ -2,7 +2,7 @@
 
 Paint tags on the walls of Leonida in GTA 6. Any picture you want: put it in a folder, double-click, and Lucia paints it.
 
-Version 1.0.0. Needs VISE (tested with 1.2.0) and LarpMoreBetter.
+Version 1.0.1. Needs VISE (tested with 1.2.0) and LarpMoreBetter.
 
 The ready-to-use zip is in the [Releases](https://github.com/alexsnap109-a11y/luciart/releases). The source is what you see here: `scripts/luciart.luau` (the mod) and `scripts/luciart/add_pictures.ps1` (turns pictures into paint strokes on your PC, sends nothing).
 

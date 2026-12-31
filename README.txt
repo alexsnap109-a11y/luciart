@@ -1,4 +1,4 @@
-LUCIART 1.0.0 by ekiy
+LUCIART 1.0.1 by ekiy
 Paint tags on the walls of Leonida. Any picture you want.
 
 INSTALL
