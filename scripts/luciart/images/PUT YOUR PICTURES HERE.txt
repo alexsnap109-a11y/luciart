@@ -1,0 +1,2 @@
+Put your pictures in this folder (png, jpg, bmp, gif...), then double-click ADD MY PICTURES.bat in the folder above.
+Mets tes images dans ce dossier, puis double-clique sur ADD MY PICTURES.bat dans le dossier au-dessus.
